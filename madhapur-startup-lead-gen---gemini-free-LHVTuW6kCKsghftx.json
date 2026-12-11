@@ -1,0 +1,396 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "name": "Every day at 8 AM1",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        2224,
+        1408
+      ],
+      "id": "df7513af-c0f6-4ed1-ae9e-13d2b31a38f6"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "19eCiyde3S3I9_d1TZKg9_UXAOlzgBBVUSVMbn6RWVAA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read existing leads1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2464,
+        1408
+      ],
+      "alwaysOutputData": true,
+      "id": "452b453d-59e4-415a-8e09-3dfa97b4b303",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uJXhg51swAu7lpK6",
+          "name": "Abhay.padavala google sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/code-node-tools~google-maps-businesses-without-websites/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ queries: ['startup companies near Madhapur, Hyderabad, Telangana'], searchMode: 'targetQualified', targetQualified: 20, minRating: 0, minReviews: 0, filterPermanentlyClosed: true, concurrency: 8, language: 'en', geo: 'in' }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "name": "Find startups without websites (Apify)1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2704,
+        1408
+      ],
+      "executeOnce": true,
+      "id": "3bde7148-2bed-43a5-a49a-7288b67ba81e",
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "0r1HHJwkI0t8Vtbk",
+          "name": "Abhay apify api key (10/12/26)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Phones already in the sheet, so each startup is only pitched once.\nconst normalizeIndianMobile = (value) => {\n  let digits = String(value ?? '').replace(/\\D/g, '').replace(/^0+/, '');\n  if (digits.length === 10) digits = '91' + digits;\n  return /^91[6-9]\\d{9}$/.test(digits) ? digits : '';\n};\n\nconst existing = new Set();\nfor (const row of $('Read existing leads1').all()) {\n  const digits = normalizeIndianMobile(row.json.Phone);\n  if (digits) existing.add(digits);\n}\n\nconst system = [\n  'You write WhatsApp messages for a web designer who builds simple websites for startup companies.',\n  'Write 2 to 3 short sentences in plain, friendly English, addressed to the company by name.',\n  'Mention that they do not seem to have a website and offer to build a simple one.',\n  'No emoji. No name or signature, no prices, no links.',\n  'Only use the facts given; never claim to have visited, used or seen the business.',\n  'Reply with the message text only.',\n].join(' ');\n\nconst seen = new Set();\nconst out = [];\nfor (const { json: b } of $input.all()) {\n  if (!b.title || !b.phone) continue;\n  const d = normalizeIndianMobile(b.phone);\n  if (!d || existing.has(d) || seen.has(d)) continue;\n  seen.add(d);\n\n  const hasCoordinates = b.latitude != null && b.longitude != null;\n  const mapQuery = hasCoordinates ? `${b.latitude},${b.longitude}` : `${b.title}, Madhapur, Hyderabad`;\n  const placeId = String(b.placeId || '').trim();\n  const mapsLink = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(mapQuery)\n    + (placeId ? '&query_place_id=' + encodeURIComponent(placeId) : '');\n\n  const facts = [`Company name: ${b.title}`, `Category: ${b.category || 'Startup company'}`, 'Area: Madhapur', 'City: Hyderabad'];\n  if (b.reviewCount) facts.push(`Google rating: ${b.reviewRating} from ${b.reviewCount} reviews`);\n\n  out.push({ json: {\n    business: b.title,\n    category: b.category || 'Startup company',\n    phone: '+' + d,\n    digits: d,\n    rating: b.reviewRating ?? '',\n    reviews: b.reviewCount ?? '',\n    mapsLink,\n    system,\n    prompt: facts.join('\\n'),\n  } });\n}\nreturn out;\n"
+      },
+      "name": "Prepare leads1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2944,
+        1408
+      ],
+      "id": "3dc69ec9-3710-4729-912a-b61f08d96629"
+    },
+    {
+      "parameters": {
+        "content": "## Setup (read me first)\nThis finds startup companies near Madhapur, Hyderabad on Google Maps with no website, writes each one a short WhatsApp message with OpenAI, and saves it all in your Google Sheet. It never sends anything: the messages are written for you to review and send yourself.\n\n**1. Credentials.** Open each node with a warning and add your own:\n- Find startups without websites (Apify): Query Auth, Name `token`, Value your Apify API token.\n- Write message (OpenAI): OpenAI, with your own OpenAI API key. ChatGPT subscriptions and API billing are separate.\n- Read existing leads and Add to Leads sheet: a Google service account; share your sheet with its email as an editor (or switch both nodes to OAuth2).\n\n**2. Sheet.** Create a Google Sheet with a tab named Leads and these columns in row 1: Business, Category, City, Phone, Rating, Reviews, Maps link, WhatsApp message, WhatsApp link, Found on. Replace YOUR_SHEET_ID in both Google Sheets nodes with the ID from the sheet URL.\n\n**3. Search.** The Apify node searches for startup companies near Madhapur, Hyderabad, Telangana and requests up to 20 qualified companies without websites per run.\n\n**4. Offer.** The prompt offers to build a simple website. Edit the prompt in Prepare leads if your offer changes.\n\n**5. Phone filter.** Prepare leads keeps Indian mobile numbers only (91 plus 10 digits starting with 6-9).\n\n**6. Test once.** Select all three credentials, replace the sheet ID, then click Execute workflow and check the new rows in your sheet.\n\n**7. Switch it on.** Publish the workflow (or set it to Active in older n8n). It runs every morning at 8 and skips phone numbers already in the sheet.\n\n**8. Send by hand.** Each row has the drafted message and a WhatsApp link. Review the message before sending it.",
+        "height": 900,
+        "width": 700,
+        "color": 5
+      },
+      "id": "9f8117ad-0b87-4f98-9f24-9c73355559f9",
+      "name": "Setup (read me first)1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1456,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ systemInstruction: { parts: [{ text: $json.system }] }, contents: [{ role: 'user', parts: [{ text: $json.prompt }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 160 } }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 5000
+            }
+          }
+        }
+      },
+      "name": "Write message (Gemini)1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3184,
+        1408
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "id": "a4dcc24b-9961-4e27-ba7c-896d0635fcee",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0g0x1gptd9mtCcpB",
+          "name": "Abhay Gemini API key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst lead = $('Prepare leads1').all()[$itemIndex]?.json;\nif (!lead) throw new Error(`No matching prepared lead was found for item ${$itemIndex}.`);\nconst geminiText = (($json.candidates?.[0]?.content?.parts || [])\n  .map(part => part.text || '')\n  .join('') || '').trim();\nconst fallbackText = `Hi ${lead.business}, I noticed that your company does not seem to have a website. I build simple websites for startup companies and would be happy to create one for you. Would you be interested in discussing it?`;\nconst text = geminiText || fallbackText;\nreturn { json: {\n  'Business': lead.business,\n  'Category': lead.category,\n  'City': 'Hyderabad',\n  'Phone': lead.phone,\n  'Rating': lead.rating,\n  'Reviews': lead.reviews,\n  'Maps link': lead.mapsLink,\n  'WhatsApp message': text,\n  'WhatsApp link': `https://wa.me/${lead.digits}?text=${encodeURIComponent(text)}`,\n  'Found on': $now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd'),\n} };\n"
+      },
+      "name": "Build sheet row1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3424,
+        1408
+      ],
+      "id": "e9a78ba1-caf0-4cf6-b5e5-304b04d0cbbb"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "19eCiyde3S3I9_d1TZKg9_UXAOlzgBBVUSVMbn6RWVAA"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Business",
+              "displayName": "Business",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "City",
+              "displayName": "City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Rating",
+              "displayName": "Rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Reviews",
+              "displayName": "Reviews",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Maps link",
+              "displayName": "Maps link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "WhatsApp message",
+              "displayName": "WhatsApp message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "WhatsApp link",
+              "displayName": "WhatsApp link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Found on",
+              "displayName": "Found on",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "name": "Add to Leads sheet1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3664,
+        1408
+      ],
+      "id": "8d5f2493-afc1-43da-8229-35bf8f3e442d",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uJXhg51swAu7lpK6",
+          "name": "Abhay.padavala google sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every day at 8 AM1": {
+      "main": [
+        [
+          {
+            "node": "Read existing leads1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read existing leads1": {
+      "main": [
+        [
+          {
+            "node": "Find startups without websites (Apify)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find startups without websites (Apify)1": {
+      "main": [
+        [
+          {
+            "node": "Prepare leads1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare leads1": {
+      "main": [
+        [
+          {
+            "node": "Write message (Gemini)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write message (Gemini)1": {
+      "main": [
+        [
+          {
+            "node": "Build sheet row1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build sheet row1": {
+      "main": [
+        [
+          {
+            "node": "Add to Leads sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {
+    "Every day at 8 AM1": [
+      {
+        "json": {
+          "timestamp": "2026-12-10T06:44:00.827-05:00",
+          "Readable date": "December 10th 2026, 6:44:00 am",
+          "Readable time": "6:44:00 am",
+          "Day of week": "Thursday",
+          "Year": "2026",
+          "Month": "December",
+          "Day of month": "10",
+          "Hour": "06",
+          "Minute": "44",
+          "Second": "00",
+          "Timezone": "America/New_York (UTC-05:00)"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
