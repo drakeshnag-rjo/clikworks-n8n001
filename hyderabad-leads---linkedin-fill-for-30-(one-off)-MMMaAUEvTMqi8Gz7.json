@@ -1,0 +1,190 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Run once (manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c224911f-ea8a-416c-aa80-3c607b17c8bd"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The 30 leads from backfill execution 4453 whose LinkedIn search was rejected by Apify.\nconst leads = [\n{\n\"company\": \"Codeneksa\",\n\"placeId\": \"ChIJ63x7SG6TyzsRLarjeylTEfg\"\n},\n{\n\"company\": \"Next Skills 360 EdTech Private Limited\",\n\"placeId\": \"ChIJw-1x0zSXyzsRNKYagnVwgJs\"\n},\n{\n\"company\": \"LEAPSTART SCHOOL OF TECHNOLOGY\",\n\"placeId\": \"ChIJ797GqiW5iY0RgmtfFRIBeqY\"\n},\n{\n\"company\": \"Alkemy Edtech\",\n\"placeId\": \"ChIJe5pM5A6RyzsR-rcYWDZH0N4\"\n},\n{\n\"company\": \"Unilearn Edutech Private Limited\",\n\"placeId\": \"ChIJ-8apryGXyzsRUPTbbA8vfAY\"\n},\n{\n\"company\": \"Byteridge\",\n\"placeId\": \"ChIJScvQdt6TyzsRLLzfCuwjOM4\"\n},\n{\n\"company\": \"REJOLT EDTECH\",\n\"placeId\": \"ChIJ3TXWSuq_yzsR4QS8sxsfMYo\"\n},\n{\n\"company\": \"EduTechEx Global\",\n\"placeId\": \"ChIJ8VML5iWTyzsR3VHWGlqkoS8\"\n},\n{\n\"company\": \"Prepdha\",\n\"placeId\": \"ChIJdXALiLGRyzsRZAUAUV94vmE\"\n},\n{\n\"company\": \"GAP IT Services India Private Ltd\",\n\"placeId\": \"ChIJmdnBiXiUyzsRtQ2aS23rzsA\"\n},\n{\n\"company\": \"Ideabytes Software India Pvt Ltd\",\n\"placeId\": \"ChIJmUMwTMeTyzsR955GJVwJsSY\"\n},\n{\n\"company\": \"Kapil IT Solutions\",\n\"placeId\": \"ChIJx3mmgH-TyzsRu4Ltedq9o6A\"\n},\n{\n\"company\": \"Eficens Software Services Private Limited\",\n\"placeId\": \"ChIJfUqfDZ2TyzsRoiZ_s3nfvdM\"\n},\n{\n\"company\": \"Single Point Solutions\",\n\"placeId\": \"ChIJZe1c7yqTyzsRhkrC4TmkVK0\"\n},\n{\n\"company\": \"QualMinds Technologies Pvt Ltd\",\n\"placeId\": \"ChIJeT7H3uGTyzsRMBJXLRb-5nE\"\n},\n{\n\"company\": \"ValueMomentum Software Services Pvt Ltd\",\n\"placeId\": \"ChIJVQA43NSQyzsRiVSXSn1bLDQ\"\n},\n{\n\"company\": \"Digiedze Soft Solutions Pvt Ltd\",\n\"placeId\": \"ChIJp-gUC_RTYUkRRCV1Q46msX4\"\n},\n{\n\"company\": \"Redminds Technologies Pvt Ltd\",\n\"placeId\": \"ChIJG80OLBqUyzsRsdE2BIw5EBg\"\n},\n{\n\"company\": \"I-RAY IT SOLUTIONS PVT LTD\",\n\"placeId\": \"ChIJ_cZ5AfaRyzsRNNPq1fSsipQ\"\n},\n{\n\"company\": \"Versatile IT Solutions\",\n\"placeId\": \"ChIJdU4ky_CTyzsResM96z0WJSc\"\n},\n{\n\"company\": \"Eze Software\",\n\"placeId\": \"ChIJAQAAAHmUyzsRsiBRscKhIFk\"\n},\n{\n\"company\": \"Rite Software Solutions and Services\",\n\"placeId\": \"ChIJxS15svqTyzsR_QzljuQIY0s\"\n},\n{\n\"company\": \"Aveva\",\n\"placeId\": \"ChIJ5fB573iUyzsR-w16YT6txdQ\"\n},\n{\n\"company\": \"Forsys Software India Pvt Ltd\",\n\"placeId\": \"ChIJsdRNEmSRyzsRjg389p_Dkxs\"\n},\n{\n\"company\": \"M3BI India Pvt Ltd\",\n\"placeId\": \"ChIJm71vKoCTyzsR4Q3ceoiyWFA\"\n},\n{\n\"company\": \"Tata Consultancy Services\",\n\"placeId\": \"ChIJ__y1LYiTyzsRF-e7TfSQusk\"\n},\n{\n\"company\": \"Adtech Corp. Technologies Pvt. Ltd. (A CMMI Level 3 Company)\",\n\"placeId\": \"ChIJSRpmON6TyzsRpAn4bqy1Q8o\"\n},\n{\n\"company\": \"Inetum Digital Services India Private Limited\",\n\"placeId\": \"ChIJC7_oHlSTyzsRfQPmNrzq98s\"\n},\n{\n\"company\": \"GenQtech Solutions || Best Software Company in Hyderabad\",\n\"placeId\": \"ChIJ-ekm51qVyzsRaGdRygfr0Ek\"\n},\n{\n\"company\": \"WeWork Rajapushpa Summit\",\n\"placeId\": \"ChIJQV1HASeTyzsRa9kzBt8AP_M\"\n}\n];\nreturn leads.map(json => ({ json }));\n"
+      },
+      "name": "30 leads to fill",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "1042fcd4-25c7-4b33-85c9-96cfa43e1ee7"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst rows = $input.all().map(i => i.json);\nconst qs = rows.map(r => `site:linkedin.com \"${r.company.replace(/\"/g, '')}\"`);\nconst out = [];\nfor (let i = 0; i < qs.length; i += 15) out.push({ json: { queries: qs.slice(i, i + 15).join('\\n') } });\nreturn out;\n"
+      },
+      "name": "Build LinkedIn searches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "37cece0e-74b2-4a88-85e3-cb8b7e2988da"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/apify~google-search-scraper/run-sync-get-dataset-items?memory=1024",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ queries: $json.queries, maxPagesPerQuery: 1, countryCode: 'in', languageCode: 'en', mobileResults: false, saveHtml: false, saveHtmlToKeyValueStore: false }) }}",
+        "options": {
+          "timeout": 300000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 60000
+            }
+          }
+        }
+      },
+      "name": "LinkedIn search via Google (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "0r1HHJwkI0t8Vtbk",
+          "name": "Abhay apify api key (10/12/26)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "id": "1b7100ea-dedf-4a7c-823f-4fc34f200a85"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Same matching rules as the daily workflow; outputs only the LinkedIn columns + Place ID for the row update.\nconst leads = $('30 leads to fill').all().map(i => i.json);\nconst results = {};\nlet ok = 0;\nfor (const { json: r } of $input.all()) {\n  const term = r.searchQuery?.term;\n  if (term) { ok++; results[term] = (results[term] || []).concat(r.organicResults || []); }\n}\nif (ok === 0) throw new Error('No LinkedIn search results came back (Apify error?) - nothing updated.');\nconst STOP = /\\b(pvt|private|ltd|limited|llp|inc|technologies|technology|tech|solutions|services|software|india|company|co|the|and|hyderabad)\\b/g;\nconst core = name => name.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(STOP, ' ').replace(/\\s+/g, ' ').trim();\nconst out = [];\nfor (const l of leads) {\n  const term = `site:linkedin.com \"${l.company.replace(/\"/g, '')}\"`;\n  if (!(term in results)) continue; // search failed for this one: leave the row alone\n  const c = core(l.company) || l.company.toLowerCase();\n  const first = c.split(' ').find(w => w.length >= 3) || c;\n  let companyUrl = '';\n  const people = [];\n  for (const r of results[term]) {\n    const m = String(r.url || '').match(/linkedin\\.com\\/(company|in)\\/([^/?#]+)/i);\n    if (!m) continue;\n    const text = `${r.title || ''} ${r.description || ''}`.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ');\n    if (!text.includes(c)) continue;\n    const url = `https://www.linkedin.com/${m[1].toLowerCase()}/${m[2]}`;\n    if (m[1].toLowerCase() === 'company') { if (!companyUrl) companyUrl = url; continue; }\n    if (people.length >= 8 || people.some(p => p.url === url)) continue;\n    const title = String(r.title || '').replace(/\\s*[|–-]\\s*LinkedIn.*$/i, '').trim();\n    people.push({ url, title, tag: title.toLowerCase().includes(first) ? 'works there' : 'mentions company' });\n  }\n  people.sort((a, b) => (a.tag === b.tag ? 0 : a.tag === 'works there' ? -1 : 1));\n  out.push({ json: {\n    'Place ID': l.placeId,\n    'LinkedIn company page': companyUrl,\n    'LinkedIn people': people.map(p => `[${p.tag}] ${p.title} - ${p.url}`).join('\\n'),\n    'LinkedIn people count': people.length,\n  } });\n}\nreturn out;\n"
+      },
+      "name": "Match LinkedIn results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "90e5873d-0344-4f83-9ebd-ad099221dfab"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "19eCiyde3S3I9_d1TZKg9_UXAOlzgBBVUSVMbn6RWVAA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Hyderabad Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Place ID"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "name": "Update rows by Place ID",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uJXhg51swAu7lpK6",
+          "name": "Abhay.padavala google sheets account"
+        }
+      },
+      "id": "2afe795c-e62f-484e-ac52-76efda9a1edb"
+    }
+  ],
+  "connections": {
+    "Run once (manual)": {
+      "main": [
+        [
+          {
+            "node": "30 leads to fill",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "30 leads to fill": {
+      "main": [
+        [
+          {
+            "node": "Build LinkedIn searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build LinkedIn searches": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn search via Google (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn search via Google (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Match LinkedIn results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match LinkedIn results": {
+      "main": [
+        [
+          {
+            "node": "Update rows by Place ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {}
+}
