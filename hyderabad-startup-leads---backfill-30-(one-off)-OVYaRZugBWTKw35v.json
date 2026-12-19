@@ -1,0 +1,342 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## One-off backfill (30 searches)\nManual only. Runs 30 searches from 30-59 days ahead in the daily rotation (so the next month of daily runs is not duplicated), 20 places each, dedupes against the Hyderabad Leads tab, then the same website + LinkedIn steps as the daily workflow. Apify cost roughly $0.004/place + $0.0045/LinkedIn search.",
+        "height": 260,
+        "width": 420
+      },
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -200
+      ],
+      "id": "da9c2fe8-d501-4fd1-a389-e8fcee06bc51"
+    },
+    {
+      "parameters": {},
+      "name": "Run once (manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1d21d9ac-0302-4d7b-8ad8-471ba079b974"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "19eCiyde3S3I9_d1TZKg9_UXAOlzgBBVUSVMbn6RWVAA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Hyderabad Leads",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read existing leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uJXhg51swAu7lpK6",
+          "name": "Abhay.padavala google sheets account"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "id": "7680181f-4720-4a00-b78b-411c0aced57d"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// One-off backfill: 30 searches taken from 30..59 days ahead in the daily rotation,\n// so the next 30 daily runs are not duplicated.\nconst PLACES_PER_SEARCH = 20;\nconst areas = ['Madhapur','Gachibowli','HITEC City','Kondapur','Jubilee Hills','Banjara Hills','Kukatpally',\n  'Begumpet','Ameerpet','Nanakramguda','Manikonda','Somajiguda','Financial District','Secunderabad','Miyapur'];\nconst types = ['startup','software company','SaaS company','fintech company','edtech company',\n  'healthtech company','IT services company','startup incubator'];\nconst day = Math.floor((Date.now() + 5.5 * 3600 * 1000) / 86400000);\nconst n = areas.length * types.length;\nconst out = [];\nfor (let k = 30; k < 60; k++) {\n  const i = (day + k) % n;\n  const type = types[i % types.length];\n  const area = areas[Math.floor(i / types.length) % areas.length];\n  out.push({ json: { query: `${type} in ${area}, Hyderabad, Telangana`, area, type, placesPerSearch: PLACES_PER_SEARCH } });\n}\n// Searches already completed on 2026-12-18 (executions 4453, 4454) are skipped.\nconst DONE = new Set([\"fintech company in Nanakramguda, Hyderabad, Telangana\", \"edtech company in Nanakramguda, Hyderabad, Telangana\", \"IT services company in Nanakramguda, Hyderabad, Telangana\", \"startup in Manikonda, Hyderabad, Telangana\", \"startup incubator in Manikonda, Hyderabad, Telangana\", \"SaaS company in Manikonda, Hyderabad, Telangana\", \"fintech company in Financial District, Hyderabad, Telangana\", \"fintech company in Manikonda, Hyderabad, Telangana\", \"healthtech company in Nanakramguda, Hyderabad, Telangana\", \"software company in Manikonda, Hyderabad, Telangana\", \"startup in Somajiguda, Hyderabad, Telangana\", \"startup incubator in Nanakramguda, Hyderabad, Telangana\"]);\nreturn out.filter(o => !DONE.has(o.json.query));\n"
+      },
+      "name": "Pick 30 searches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "cc466436-dff0-4279-a53d-35b23279d1a2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/compass~crawler-google-places/run-sync-get-dataset-items?memory=2048",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ searchStringsArray: [$json.query], maxCrawledPlacesPerSearch: $json.placesPerSearch, language: 'en', countryCode: 'in' }) }}",
+        "options": {
+          "timeout": 300000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 60000
+            }
+          }
+        }
+      },
+      "name": "Google Maps search (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "0r1HHJwkI0t8Vtbk",
+          "name": "Abhay apify api key (10/12/26)"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "id": "134776bf-bf81-4e67-8c2d-7b6964f8f625",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Drop closed places and companies already in the sheet (and repeats across the 30 searches).\nconst norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');\nconst digits = s => String(s ?? '').replace(/\\D/g, '').slice(-10);\nconst seenIds = new Set(), seenKeys = new Set();\nfor (const { json: r } of $('Read existing leads').all()) {\n  if (r['Place ID']) seenIds.add(String(r['Place ID']));\n  if (r['Company']) seenKeys.add(norm(r['Company']) + '|' + digits(r['Phone']));\n}\nconst out = [];\nfor (const { json: p } of $input.all()) {\n  if (!p.title || p.permanentlyClosed || p.temporarilyClosed) continue;\n  const key = norm(p.title) + '|' + digits(p.phoneUnformatted || p.phone);\n  if ((p.placeId && seenIds.has(p.placeId)) || seenKeys.has(key)) continue;\n  if (p.placeId) seenIds.add(p.placeId);\n  seenKeys.add(key);\n  out.push({ json: {\n    company: p.title, category: p.categoryName || '', area: p.neighborhood || '',\n    address: p.address || '', phone: p.phoneUnformatted || p.phone || '', website: p.website || '',\n    rating: p.totalScore ?? '', reviews: p.reviewsCount ?? '', mapsLink: p.url || '',\n    placeId: p.placeId || '', searchUsed: p.searchString || '',\n  } });\n}\nreturn out;\n"
+      },
+      "name": "Prepare companies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "93d1f521-024d-4653-9d95-6df3e47fff21"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Fetch each homepage here (10 at a time) and keep only the extracted contacts,\n// so hundreds of full HTML pages are not stored in the execution.\nconst leads = $input.all().map(i => i.json);\nconst get = this.helpers?.httpRequest ? (url => this.helpers.httpRequest({ url, timeout: 15000, json: false, encoding: 'text' })) : null;\nconst extract = (lead, html) => {\n  let siteDomain = '';\n  try { siteDomain = new URL(lead.website).hostname.replace(/^www\\./, '').toLowerCase(); } catch (e) {}\n  const base = siteDomain.split('.').slice(-2).join('.');\n  const mailto = new Set([...html.matchAll(/mailto:([^\"'?>\\s]+)/gi)].map(m => { try { return decodeURIComponent(m[1]).toLowerCase(); } catch (e) { return m[1].toLowerCase(); } }));\n  const emails = new Set();\n  for (const m of html.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/g)) {\n    const e = m[0].toLowerCase();\n    if (/\\.(png|jpe?g|gif|svg|webp|css|js)$/.test(e) || /(example\\.|sentry|wixpress|your@|email@|name@|user@|domain\\.)/.test(e)) continue;\n    const d = e.split('@')[1];\n    if ((base && (d === base || d.endsWith('.' + base) || base.startsWith(d.split('.')[0]))) || mailto.has(e)) emails.add(e);\n  }\n  const phones = new Set();\n  for (const m of html.matchAll(/tel:([+\\d\\s().-]{8,20})/gi)) phones.add(m[1].replace(/[^\\d+]/g, ''));\n  for (const m of html.matchAll(/\\+91[\\s-]?(?:\\(0\\)\\s?)?[1-9][\\d\\s-]{8,12}\\d/g)) phones.add(m[0].replace(/[^\\d+]/g, ''));\n  return { siteEmails: [...emails].slice(0, 5).join('; '),\n           sitePhones: [...phones].filter(p => p.replace(/\\D/g, '').length >= 10).slice(0, 5).join('; ') };\n};\nconst results = new Array(leads.length);\nlet next = 0;\nasync function worker() {\n  while (next < leads.length) {\n    const i = next++;\n    const lead = leads[i];\n    let status = lead.website ? 'failed' : 'no website', found = { siteEmails: '', sitePhones: '' };\n    if (lead.website && get) {\n      try {\n        const html = String(await get(lead.website) ?? '');\n        if (html) { found = extract(lead, html); status = 'loaded'; }\n      } catch (e) {}\n    } else if (lead.website) status = 'not fetched';\n    results[i] = { json: { ...lead, ...found, siteStatus: status } };\n  }\n}\nawait Promise.all(Array.from({ length: 10 }, worker));\nreturn results;\n"
+      },
+      "name": "Fetch homepages + extract contacts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "id": "2d27f4fd-09ac-4a6d-b354-04c1293a657a"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// One Google search per company, sent to Apify in chunks of 15 (one run each).\nconst rows = $input.all().map(i => i.json);\nconst qs = rows.map(r => `site:linkedin.com \"${r.company.replace(/\"/g, '')}\"`);\nconst out = [];\nfor (let i = 0; i < qs.length; i += 15) out.push({ json: { queries: qs.slice(i, i + 15).join('\\n'), count: Math.min(15, qs.length - i) } });\nreturn out;\n"
+      },
+      "name": "Build LinkedIn searches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ],
+      "id": "6e6e882f-8393-4275-b9c7-7a9faa4ed46f"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/apify~google-search-scraper/run-sync-get-dataset-items?memory=1024",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ queries: $json.queries, maxPagesPerQuery: 1, countryCode: 'in', languageCode: 'en', mobileResults: false, saveHtml: false, saveHtmlToKeyValueStore: false }) }}",
+        "options": {
+          "timeout": 300000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 30000
+            }
+          }
+        }
+      },
+      "name": "LinkedIn search via Google (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        0
+      ],
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "0r1HHJwkI0t8Vtbk",
+          "name": "Abhay apify api key (10/12/26)"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "id": "27ee64fc-fb8c-4253-96b6-931366be2bfb",
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Match LinkedIn results back to each company and build sheet rows.\nconst leads = $('Fetch homepages + extract contacts').all().map(i => i.json);\nconst results = {};\nfor (const { json: r } of $input.all()) {\n  const term = r.searchQuery?.term;\n  if (term) results[term] = (results[term] || []).concat(r.organicResults || []);\n}\nconst STOP = /\\b(pvt|private|ltd|limited|llp|inc|technologies|technology|tech|solutions|services|software|india|company|co|the|and|hyderabad)\\b/g;\nconst core = name => name.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(STOP, ' ').replace(/\\s+/g, ' ').trim();\nconst today = $now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd');\nreturn leads.map(l => {\n  const term = `site:linkedin.com \"${l.company.replace(/\"/g, '')}\"`;\n  const c = core(l.company) || l.company.toLowerCase();\n  const first = c.split(' ').find(w => w.length >= 3) || c;\n  let companyUrl = '';\n  const people = [];\n  for (const r of results[term] || []) {\n    const m = String(r.url || '').match(/linkedin\\.com\\/(company|in)\\/([^/?#]+)/i);\n    if (!m) continue;\n    const text = `${r.title || ''} ${r.description || ''}`.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ');\n    if (!text.includes(c)) continue; // must mention the company\n    const url = `https://www.linkedin.com/${m[1].toLowerCase()}/${m[2]}`;\n    if (m[1].toLowerCase() === 'company') { if (!companyUrl) companyUrl = url; continue; }\n    if (people.length >= 8 || people.some(p => p.url === url)) continue;\n    const title = String(r.title || '').replace(/\\s*[|–-]\\s*LinkedIn.*$/i, '').trim();\n    const atCompany = title.toLowerCase().includes(first);\n    people.push({ url, title, tag: atCompany ? 'works there' : 'mentions company' });\n  }\n  people.sort((a, b) => (a.tag === b.tag ? 0 : a.tag === 'works there' ? -1 : 1));\n  return { json: {\n    'Company': l.company,\n    'Category': l.category,\n    'Area': l.area,\n    'Address': l.address,\n    'Phone': l.phone,\n    'Website': l.website,\n    'Website emails': l.siteEmails,\n    'Website phones': l.sitePhones,\n    'Website status': l.siteStatus,\n    'Rating': l.rating,\n    'Reviews': l.reviews,\n    'Maps link': l.mapsLink,\n    'LinkedIn company page': companyUrl,\n    'LinkedIn people': people.map(p => `[${p.tag}] ${p.title} - ${p.url}`).join('\\n'),\n    'LinkedIn people count': people.length,\n    'Place ID': l.placeId,\n    'Search used': l.searchUsed,\n    'Found on': today,\n  } };\n});\n"
+      },
+      "name": "Build sheet rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ],
+      "id": "90e92b69-086c-492e-921d-4a482e309524"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "19eCiyde3S3I9_d1TZKg9_UXAOlzgBBVUSVMbn6RWVAA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Hyderabad Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "name": "Add to Hyderabad Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "uJXhg51swAu7lpK6",
+          "name": "Abhay.padavala google sheets account"
+        }
+      },
+      "id": "55f30acf-aa6e-4d74-862a-2e8490cf0bf4"
+    }
+  ],
+  "connections": {
+    "Run once (manual)": {
+      "main": [
+        [
+          {
+            "node": "Read existing leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read existing leads": {
+      "main": [
+        [
+          {
+            "node": "Pick 30 searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick 30 searches": {
+      "main": [
+        [
+          {
+            "node": "Google Maps search (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Maps search (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Prepare companies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare companies": {
+      "main": [
+        [
+          {
+            "node": "Fetch homepages + extract contacts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch homepages + extract contacts": {
+      "main": [
+        [
+          {
+            "node": "Build LinkedIn searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build LinkedIn searches": {
+      "main": [
+        [
+          {
+            "node": "LinkedIn search via Google (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LinkedIn search via Google (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Build sheet rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build sheet rows": {
+      "main": [
+        [
+          {
+            "node": "Add to Hyderabad Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {}
+}
