@@ -1,0 +1,381 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "81019b83-7861-4ea5-82fd-7c9e95fa7084",
+      "name": "Manual Safe Test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const topic = 'Emergency savings';\nconst prompt = `Create one educational Instagram caption about ${topic}. Return ONLY valid JSON with these keys: hook, caption, cta, hashtags. caption must be 100-160 words, practical, friendly, and avoid promises or personalized financial advice. cta must ask a simple engagement question. hashtags must be an array of 6 relevant hashtags without the # symbol.`;\nreturn [{ json: { mode: 'manual_safe_test', topic, prompt } }];"
+      },
+      "id": "90e406de-e51e-44be-8222-70c0da83e69f",
+      "name": "Prepare Test Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "batching": {}
+      },
+      "id": "057b3ebc-f098-4724-bd8d-fffa183e98a9",
+      "name": "Gemini Test Draft",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        480,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($json.text ?? $json.output ?? '').trim();\nconst cleaned = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\nlet draft;\ntry { draft = JSON.parse(cleaned); } catch (error) { throw new Error('Gemini did not return valid JSON: ' + raw); }\nconst hashtags = Array.isArray(draft.hashtags) ? draft.hashtags.map(h => String(h).replace(/^#/, '')) : [];\nreturn [{ json: { test_passed: true, topic: 'Emergency savings', hook: draft.hook, caption: draft.caption, cta: draft.cta, hashtags, full_caption: [draft.hook, draft.caption, draft.cta, hashtags.map(h => '#' + h).join(' ')].filter(Boolean).join('\\n\\n'), external_messages_sent: false } }];"
+      },
+      "id": "ec3a382c-9b23-460a-84cc-9d153970ccb6",
+      "name": "Safe Test Result — No Sends",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "b0b908ad-8c8d-4eae-8d6e-0aac43dd5f48",
+      "name": "Weekdays at 9 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const topics = ['Money management', 'Financial planning', 'Insurance basics', 'Emergency savings', 'Investment risk'];\nconst now = new Date();\nconst day = Math.floor(now.getTime() / 86400000);\nconst topic = topics[day % topics.length];\nconst prompt = `Create one educational Instagram caption about ${topic}. Return ONLY valid JSON with these keys: hook, caption, cta, hashtags. caption must be 100-160 words, practical, friendly, and avoid promises or personalized financial advice. cta must ask a simple engagement question. hashtags must be an array of 6 relevant hashtags without the # symbol.`;\nreturn [{ json: { topic, prompt, config: { telegram_chat_id: 'REPLACE_WITH_YOUR_TELEGRAM_CHAT_ID' }, created_at: now.toISOString() } }];"
+      },
+      "id": "0cd498e8-0c1c-49ae-a256-bfbd2aee80a6",
+      "name": "Choose Topic + Prepare Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "batching": {}
+      },
+      "id": "69cf5231-6768-4de2-adfe-cf8ff4e10acb",
+      "name": "Gemini Production Draft",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        480,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($json.text ?? $json.output ?? '').trim();\nconst cleaned = raw.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\nlet draft;\ntry { draft = JSON.parse(cleaned); } catch (error) { throw new Error('Gemini did not return valid JSON: ' + raw); }\nconst source = $('Choose Topic + Prepare Prompt').first().json;\nconst hashtags = Array.isArray(draft.hashtags) ? draft.hashtags.map(h => String(h).replace(/^#/, '')) : [];\nconst fullCaption = [draft.hook, draft.caption, draft.cta, hashtags.map(h => '#' + h).join(' ')].filter(Boolean).join('\\n\\n');\nreturn [{ json: { topic: source.topic, hook: draft.hook, caption: draft.caption, cta: draft.cta, hashtags, full_caption: fullCaption, config: source.config, created_at: source.created_at } }];"
+      },
+      "id": "a4543540-3d80-4edc-84e3-57b5e03b3d64",
+      "name": "Parse + Format Caption",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.config.telegram_chat_id }}",
+        "text": "={{ '📝 FINANCE CONTENT APPROVAL\\n\\nTopic: ' + $json.topic + '\\n\\n' + $json.full_caption + '\\n\\n✅ APPROVE: ' + $execution.resumeUrl + '?action=approve' + '\\n\\n❌ REJECT: ' + $execution.resumeUrl + '?action=reject' }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "07f5420c-9668-4498-9832-b0bda38167ec",
+      "name": "Send Telegram Approval",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1008,
+        912
+      ],
+      "webhookId": "98c40206-e4b3-4f37-85d0-6a8649cbf4de",
+      "credentials": {
+        "telegramApi": {
+          "id": "8y5biby4OeS21nd4",
+          "name": "Abhay-Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": {}
+      },
+      "id": "3f7a5595-cc98-48de-b1a2-eaaefb5157ff",
+      "name": "Wait for Approval Link",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1264,
+        912
+      ],
+      "webhookId": "finance-content-approval"
+    },
+    {
+      "parameters": {
+        "jsCode": "const action = String($json.query?.action ?? $json.action ?? '').toLowerCase();\nconst draft = $('Parse + Format Caption').first().json;\nif (action !== 'approve') {\n  return [];\n}\nreturn [{ json: { ...draft, approval_status: 'approved', approved_at: new Date().toISOString() } }];"
+      },
+      "id": "17252df3-775c-4faf-bfaa-30bb555ebc2c",
+      "name": "Approval Gate — Reject Stops Here",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { status: 'approved_ready_for_instagram', topic: $json.topic, full_caption: $json.full_caption, approval_status: $json.approval_status, approved_at: $json.approved_at, instagram_blocker: 'Instagram publishing requires a media asset and an authorized Instagram/Meta credential. Neither is used in this workflow yet.' } }];"
+      },
+      "id": "d77bb0ba-b60b-4f26-b692-676bfbf85924",
+      "name": "Instagram Handoff — Credential Not Used",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "0e9cba08-11d2-4d58-9195-27549d5e4abf",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        464,
+        1168
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Lf3W4oX5YzVXTHAw",
+          "name": "Abhay-Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Setup — only approved credentials\n1. Open **Google Gemini Chat Model** and select the existing Gemini credential.\n2. Open **Send Telegram Approval** and select the existing Telegram credential.\n3. In **Choose Topic + Prepare Prompt**, replace `REPLACE_WITH_YOUR_TELEGRAM_CHAT_ID`.\n4. No Gmail or email node is used.\n5. Keep the workflow unpublished until the safe test succeeds.",
+        "height": 300,
+        "width": 500,
+        "color": 5
+      },
+      "id": "25b5e6d0-9bb0-46ad-93ba-ecb563bb503f",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Safe testing\nRun **Manual Safe Test**. It calls Gemini only and produces a caption in **Safe Test Result — No Sends**. It does **not** send Telegram messages, email anyone, or publish anything.",
+        "height": 190,
+        "width": 620,
+        "color": 4
+      },
+      "id": "69ce19a9-a5b0-4559-8ba0-7a97bc294dc2",
+      "name": "Safe Test Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Instagram publishing intentionally blocked\nThe requested output is caption/content only. Instagram feed publishing requires media, and no Instagram/Meta credential was authorized. After approval, the workflow therefore produces a clean handoff item instead of posting. Add publishing only after the user authorizes an Instagram/Meta credential and supplies a media source.",
+        "height": 240,
+        "width": 620,
+        "color": 3
+      },
+      "id": "c896b7c1-c5ff-4521-8d75-ea8785e5ce6f",
+      "name": "Instagram Blocker Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1424,
+        560
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Safe Test": {
+      "main": [
+        [
+          {
+            "node": "Prepare Test Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Test Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini Test Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Test Draft": {
+      "main": [
+        [
+          {
+            "node": "Safe Test Result — No Sends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekdays at 9 AM": {
+      "main": [
+        [
+          {
+            "node": "Choose Topic + Prepare Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose Topic + Prepare Prompt": {
+      "main": [
+        [
+          {
+            "node": "Gemini Production Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Production Draft": {
+      "main": [
+        [
+          {
+            "node": "Parse + Format Caption",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse + Format Caption": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram Approval": {
+      "main": [
+        [
+          {
+            "node": "Wait for Approval Link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Approval Link": {
+      "main": [
+        [
+          {
+            "node": "Approval Gate — Reject Stops Here",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval Gate — Reject Stops Here": {
+      "main": [
+        [
+          {
+            "node": "Instagram Handoff — Credential Not Used",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Gemini Test Draft",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Gemini Production Draft",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
