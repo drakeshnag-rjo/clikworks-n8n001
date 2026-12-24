@@ -10,8 +10,8 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -480,
-        -260
+        -576,
+        -208
       ],
       "id": "acad5b9f-127f-4a27-97a1-596d2d0956e9"
     },
@@ -42,14 +42,13 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        224,
         0
       ],
       "id": "c3ea934c-a6d5-4bf5-8065-c9b32e03f096"
     },
     {
       "parameters": {
-        "resource": "sheet",
         "operation": "create",
         "documentId": {
           "__rl": true,
@@ -63,18 +62,18 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        440,
+        448,
         0
       ],
+      "alwaysOutputData": true,
+      "id": "d8a3fdc2-8d07-4a2e-aeb0-970df758270b",
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "uJXhg51swAu7lpK6",
           "name": "Abhay.padavala google sheets account"
         }
       },
-      "onError": "continueRegularOutput",
-      "alwaysOutputData": true,
-      "id": "d8a3fdc2-8d07-4a2e-aeb0-970df758270b"
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -94,18 +93,18 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        660,
+        672,
         0
       ],
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "id": "24cb91dd-f97c-43dc-98e7-5e131ab35afc",
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "uJXhg51swAu7lpK6",
           "name": "Abhay.padavala google sheets account"
         }
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true,
-      "id": "24cb91dd-f97c-43dc-98e7-5e131ab35afc"
+      }
     },
     {
       "parameters": {
@@ -127,14 +126,14 @@
         880,
         0
       ],
+      "executeOnce": true,
+      "id": "4cef6aba-269e-47a8-a6fb-5973ade78c35",
       "credentials": {
         "httpQueryAuth": {
           "id": "0r1HHJwkI0t8Vtbk",
           "name": "Abhay apify api key (10/12/26)"
         }
-      },
-      "executeOnce": true,
-      "id": "4cef6aba-269e-47a8-a6fb-5973ade78c35"
+      }
     },
     {
       "parameters": {
@@ -144,7 +143,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
+        1104,
         0
       ],
       "id": "4bb5cbe5-2dc3-4970-9243-97fc6c3f94a1"
@@ -153,29 +152,29 @@
       "parameters": {
         "url": "={{ $json.website }}",
         "options": {
-          "timeout": 15000,
-          "response": {
-            "response": {
-              "responseFormat": "text"
-            }
-          },
           "batching": {
             "batch": {
               "batchSize": 5,
               "batchInterval": 500
             }
-          }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 15000
         }
       },
       "name": "Fetch homepage",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
+        1328,
         0
       ],
-      "onError": "continueRegularOutput",
-      "id": "efbb275b-8f9e-420b-94e5-36848c1e42d2"
+      "id": "efbb275b-8f9e-420b-94e5-36848c1e42d2",
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -186,7 +185,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
+        1552,
         0
       ],
       "id": "14eb3951-66b2-4112-8eaa-eda163030959"
@@ -221,18 +220,18 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1980,
+        1984,
         0
       ],
+      "alwaysOutputData": true,
+      "id": "84c80427-61dc-4994-95fc-8a1ec46d1b27",
       "credentials": {
         "httpQueryAuth": {
           "id": "0r1HHJwkI0t8Vtbk",
           "name": "Abhay apify api key (10/12/26)"
         }
       },
-      "alwaysOutputData": true,
-      "onError": "continueRegularOutput",
-      "id": "84c80427-61dc-4994-95fc-8a1ec46d1b27"
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -242,7 +241,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2200,
+        2208,
         0
       ],
       "id": "82a3cad2-9b0c-4a4a-8f51-7e24fdb65c38"
@@ -272,16 +271,16 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2420,
+        2432,
         0
       ],
+      "id": "0197f39d-0f45-4270-9009-60b6f9884075",
       "credentials": {
         "googleSheetsOAuth2Api": {
           "id": "uJXhg51swAu7lpK6",
           "name": "Abhay.padavala google sheets account"
         }
-      },
-      "id": "0197f39d-0f45-4270-9009-60b6f9884075"
+      }
     }
   ],
   "connections": {
